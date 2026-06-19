@@ -12,13 +12,6 @@ from rich.table import Table
 
 FLAGS = flags.FLAGS
 
-flags.DEFINE_enum(
-    'midi_device',
-    'MRT2 - Jam Input',
-    mido.get_output_names(),
-    'Name of the MIDI output device',
-)
-
 flags.DEFINE_integer(
     'note_bias',
     12,
@@ -86,13 +79,33 @@ def main(argv):
     # Setup lsl
     streams = pylsl.resolve_streams()
     console = Console()
+    
+    if not streams:
+        console.print("[bold red]No LSL streams found. Exiting.[/bold red]")
+        return
+
+    console.print("[bold]Available LSL streams:[/bold]")
     for index, lsl_info in enumerate(streams):
         console.print(f"{index}: {lsl_info.name()}")
 
-    stream_idx = int(console.input("Device index: "))
+    stream_idx = int(console.input("Select LSL device index: "))
     stream = pylsl.StreamInlet(streams[stream_idx])
 
-    chord_player = ChordPlayer(FLAGS.midi_device, FLAGS.note_bias)
+    # Setup midi
+    midi_outputs = mido.get_output_names()
+    
+    if not midi_outputs:
+        console.print("[bold red]No MIDI output devices found. Exiting.[/bold red]")
+        return
+
+    console.print("\n[bold]Available MIDI output devices:[/bold]")
+    for index, midi_name in enumerate(midi_outputs):
+        console.print(f"{index}: {midi_name}")
+    
+    midi_idx = int(console.input("Select MIDI device index: "))
+    selected_midi_device = midi_outputs[midi_idx]
+
+    chord_player = ChordPlayer(selected_midi_device, FLAGS.note_bias)
     atexit.register(chord_player.all_notes_off)
 
     chord_selector = ChordSelector(chord_player)
@@ -149,7 +162,7 @@ def main(argv):
             layout["chord"].update(
                 Panel(
                     f"Current Chord: [bold yellow blink]{chord_player.current_chord_symbol}[/bold yellow blink] | "
-                    f"MIDI: {FLAGS.midi_device} | LSL: {lsl_device_name}"))
+                    f"MIDI: {selected_midi_device} | LSL: {lsl_device_name}"))
 
 
 if __name__ == '__main__':
