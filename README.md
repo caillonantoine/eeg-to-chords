@@ -8,6 +8,7 @@ EEG to Chords is a real-time musical generation tool that maps affective data (v
 - `uv` (for dependency management)
 - A MIDI output device (e.g., software synth or hardware instrument)
 - An LSL stream providing valence and arousal data
+- [Magenta Realtime 2 JAM](https://github.com/magenta/magenta-studio) application, run in **SOLO** mode (default settings are recommended).
 
 ## Installation
 
@@ -36,4 +37,6 @@ The application expects an LSL stream with at least two channels representing va
 - **Channel 0**: Valence (float, -1.0 to 1.0)
 - **Channel 1**: Arousal (float, -1.0 to 1.0)
 
-The application will normalize these values to a 0.0 to 1.0 range internally for processing.
+## Example
+
+You can watch a recording of the experiment at: https://www.youtube.com/watch?v=fjofcdGUvZ0
