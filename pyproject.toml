@@ -14,5 +14,6 @@ dependencies = [
     "pylsl>=1.18.2",
     "python-osc>=1.10.2",
     "python-rtmidi>=1.5.8",
+    "rich>=15.0.0",
     "yapf>=0.43.0",
 ]
