@@ -8,12 +8,13 @@ from rich.live import Live
 from rich.layout import Layout
 from rich.panel import Panel
 from rich.console import Console
+from rich.table import Table
 
 FLAGS = flags.FLAGS
 
 flags.DEFINE_enum(
     'midi_device',
-    'IAC Driver Bus 1',
+    'MRT2 - Jam Input',
     mido.get_output_names(),
     'Name of the MIDI output device',
 )
@@ -57,35 +58,26 @@ class ChordPlayer:
         self.previous_chord = current_chord
 
 
-class ChordTrigger:
-
-    def __init__(self, chord_player: ChordPlayer, low_threshold: float,
-                 high_threshold: float, chords: list[str]):
-        if len(chords) < 2:
-            raise ValueError("ChordTrigger requires at least two chords.")
-        self.state = False
-        self.low_threshold = low_threshold
-        self.high_threshold = high_threshold
-        self.chords = chords
+class ChordSelector:
+    def __init__(self, chord_player: ChordPlayer):
         self.chord_player = chord_player
+        self.current_chord = None
 
-    @property
-    def chord_index(self):
-        return 1 if self.state else 0
+    def __call__(self, valence: float, arousal: float):
+        # Logic to pick the chord
+        if valence < 0.35:
+            # Minor
+            target_chord = "Am" if arousal < 0.5 else "Dm"
+        elif valence > 0.65:
+            # Major
+            target_chord = "C" if arousal < 0.5 else "G"
+        else:
+            # In-between valence, keep previous chord
+            return
 
-    def __call__(self, value: float, force=False):
-        threshold = 0.5
-
-        if (self.state
-                and value < self.low_threshold) or (force
-                                                    and value < threshold):
-            self.state = False
-            self.chord_player(self.chords[0])
-        elif (not self.state
-              and value > self.high_threshold) or (force
-                                                   and value >= threshold):
-            self.state = True
-            self.chord_player(self.chords[1])
+        if target_chord != self.current_chord:
+            self.chord_player(target_chord)
+            self.current_chord = target_chord
 
 
 def main(argv):
@@ -103,10 +95,10 @@ def main(argv):
     chord_player = ChordPlayer(FLAGS.midi_device, FLAGS.note_bias)
     atexit.register(chord_player.all_notes_off)
 
-    chord_trigger = ChordTrigger(chord_player, .2, .8, ["Am", "Dm"])
+    chord_selector = ChordSelector(chord_player)
     layout = Layout()
     layout.split_column(Layout(name="chord", size=3),
-                        Layout(name="plot", size=12))
+                        Layout(name="plot", size=15))
 
     def get_valence_arousal_plot(valence, arousal):
         grid_size = 10
@@ -124,27 +116,30 @@ def main(argv):
                     line.append(".")
             lines.append(" ".join(line))
 
+        grid_str = "\n".join(lines)
+
+        table = Table(show_header=False, show_edge=False, box=None, padding=(0, 1))
+        table.add_row("[bold]Dm[/bold]", grid_str, "[bold]G[/bold]")
+        table.add_row("[bold]Am[/bold]", "", "[bold]C[/bold]")
+
         # Add labels
         return Panel(
-            "\n".join(lines),
+            table,
             title="Valence (X) / Arousal (Y)",
             subtitle=f"Valence: {valence:.2f} | Arousal: {arousal:.2f}",
         )
 
     with Live(layout, refresh_per_second=10) as live:
-        first_run = True
         while True:
-            sample, _ = stream.pull_sample()
+            sample, _ = stream.pull_sample(timeout=1.0)
+            if sample is None:
+                continue
             valence, arousal = sample[:2]
 
             arousal_normalized = (arousal + 1) / 2
             valence_normalized = (valence + 1) / 2
 
-            if first_run:
-                chord_trigger(arousal_normalized, force=True)
-                first_run = False
-            else:
-                chord_trigger(arousal_normalized)
+            chord_selector(valence_normalized, arousal_normalized)
 
             layout["plot"].update(
                 get_valence_arousal_plot(valence_normalized,
@@ -153,7 +148,7 @@ def main(argv):
             lsl_device_name = stream.info().name()
             layout["chord"].update(
                 Panel(
-                    f"Current Chord: [bold yellow]{chord_player.current_chord_symbol}[/bold yellow] | "
+                    f"Current Chord: [bold yellow blink]{chord_player.current_chord_symbol}[/bold yellow blink] | "
                     f"MIDI: {FLAGS.midi_device} | LSL: {lsl_device_name}"))
 
 
