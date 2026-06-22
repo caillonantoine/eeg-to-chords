@@ -52,20 +52,24 @@ class ChordPlayer:
 
 
 class ChordSelector:
+
     def __init__(self, chord_player: ChordPlayer):
         self.chord_player = chord_player
         self.current_chord = None
 
     def __call__(self, valence: float, arousal: float):
-        # Logic to pick the chord
-        if valence < 0.35:
-            # Minor
-            target_chord = "Am" if arousal < 0.5 else "Dm"
-        elif valence > 0.65:
-            # Major
-            target_chord = "C" if arousal < 0.5 else "G"
+        margin_size = 0.35
+        # Logic to pick the chord only in the four corners
+        if valence < margin_size and arousal > (1 - margin_size):
+            target_chord = "Dm"
+        elif valence > (1 - margin_size) and arousal > (1 - margin_size):
+            target_chord = "G"
+        elif valence < margin_size and arousal < margin_size:
+            target_chord = "Am"
+        elif valence > (1 - margin_size) and arousal < margin_size:
+            target_chord = "C"
         else:
-            # In-between valence, keep previous chord
+            # Not in one of the corners, keep previous chord
             return
 
         if target_chord != self.current_chord:
@@ -79,7 +83,7 @@ def main(argv):
     # Setup lsl
     streams = pylsl.resolve_streams()
     console = Console()
-    
+
     if not streams:
         console.print("[bold red]No LSL streams found. Exiting.[/bold red]")
         return
@@ -93,15 +97,16 @@ def main(argv):
 
     # Setup midi
     midi_outputs = mido.get_output_names()
-    
+
     if not midi_outputs:
-        console.print("[bold red]No MIDI output devices found. Exiting.[/bold red]")
+        console.print(
+            "[bold red]No MIDI output devices found. Exiting.[/bold red]")
         return
 
     console.print("\n[bold]Available MIDI output devices:[/bold]")
     for index, midi_name in enumerate(midi_outputs):
         console.print(f"{index}: {midi_name}")
-    
+
     midi_idx = int(console.input("Select MIDI device index: "))
     selected_midi_device = midi_outputs[midi_idx]
 
@@ -131,7 +136,10 @@ def main(argv):
 
         grid_str = "\n".join(lines)
 
-        table = Table(show_header=False, show_edge=False, box=None, padding=(0, 1))
+        table = Table(show_header=False,
+                      show_edge=False,
+                      box=None,
+                      padding=(0, 1))
         table.add_row("[bold]Dm[/bold]", grid_str, "[bold]G[/bold]")
         table.add_row("[bold]Am[/bold]", "", "[bold]C[/bold]")
 
