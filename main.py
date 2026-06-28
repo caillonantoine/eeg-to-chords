@@ -20,18 +20,22 @@ flags.DEFINE_integer(
 
 
 class ChordPlayer:
+    """Handles playing musical chords via MIDI."""
 
     def __init__(self, device_name, note_bias):
+        """Initializes the ChordPlayer with a specific MIDI device and note bias."""
         self.previous_chord = None
         self.current_chord_symbol = "None"
         self.note_bias = note_bias
         self.midi_out = mido.open_output(device_name)
 
     def all_notes_off(self):
+        """Sends note_off messages for all 128 MIDI notes."""
         for note in range(128):
             self.midi_out.send(mido.Message('note_off', note=note))
 
     def __call__(self, chord_symbol):
+        """Plays a musical chord represented by a symbol string."""
         self.current_chord_symbol = chord_symbol
         if self.previous_chord:
             for note in self.previous_chord:
@@ -52,12 +56,15 @@ class ChordPlayer:
 
 
 class ChordSelector:
+    """Determines which chord to play based on emotional valence and arousal levels."""
 
     def __init__(self, chord_player: ChordPlayer):
+        """Initializes the ChordSelector with a ChordPlayer instance."""
         self.chord_player = chord_player
         self.current_chord = None
 
     def __call__(self, valence: float, arousal: float):
+        """Maps normalized valence and arousal values (0.0 to 1.0) to a musical chord."""
         margin_size = 0.35
         # Logic to pick the chord only in the four corners
         if valence < margin_size and arousal > (1 - margin_size):
@@ -78,6 +85,7 @@ class ChordSelector:
 
 
 def main(argv):
+    """Main application loop to stream LSL data and control MIDI output."""
     del argv
 
     # Setup lsl
@@ -119,6 +127,7 @@ def main(argv):
                         Layout(name="plot", size=15))
 
     def get_valence_arousal_plot(valence, arousal):
+        """Creates a rich Panel containing a grid visualization of the current emotion state."""
         grid_size = 10
         x = int(valence * (grid_size - 1))
         y = int(arousal * (grid_size - 1))
